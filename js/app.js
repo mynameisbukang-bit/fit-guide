@@ -14,6 +14,9 @@ import {
   generateProgram,
   exportBackupPayload,
   validateBackupPayload,
+  parseWeightInput,
+  validateProfileInput,
+  isAutoAdaptedSlot,
 } from './logic.js';
 import {
   loadState,
@@ -613,7 +616,7 @@ function sheetDay(k) {
       ${routines
         .map(
           (name) =>
-            `<button type="button" class="btn small ${draft.routine === name ? 'yellow' : 'ghost'}" style="min-height:38px" data-act="pickRoutine" data-v="${esc(name)}">${esc(name)}</button>`,
+            `<button type="button" class="btn small ${draft.routine === name ? 'yellow' : 'ghost'}" data-act="pickRoutine" data-v="${esc(name)}">${esc(name)}</button>`,
         )
         .join('')}
     </div>
@@ -793,9 +796,18 @@ document.addEventListener('keydown', (e) => {
 
 $('app').addEventListener('input', (e) => {
   if (e.target.id === 'home-weight-input') {
-    const val = parseFloat(e.target.value);
-    if (Number.isFinite(val)) {
-      wDraft = Math.round(val * 10) / 10;
+    const parsed = parseWeightInput(e.target.value);
+    const todayRec = S.logs[formatDateKey(getToday())] || {};
+    if (parsed.ok) {
+      wDraft = parsed.value;
+    }
+    const saveBtn = $('btn-wsave');
+    if (saveBtn) {
+      const saved =
+        parsed.ok && todayRec.w !== undefined && Math.abs(todayRec.w - parsed.value) < 0.05;
+      saveBtn.textContent = saved ? '저장됨 ✓' : '체중 저장';
+      saveBtn.classList.toggle('ghost', saved);
+      saveBtn.classList.toggle('blue', !saved);
     }
   }
 });
@@ -859,26 +871,25 @@ $('app').addEventListener('click', (e) => {
     }
 
     case 'wstep': {
-      const inputVal = parseFloat($('home-weight-input')?.value);
-      const base = Number.isFinite(inputVal) ? inputVal : wDraft ?? S.profile.w;
+      const parsed = parseWeightInput($('home-weight-input')?.value);
+      const base = parsed.ok ? parsed.value : wDraft ?? S.profile.w;
       wDraft = Math.max(30, Math.min(250, Math.round((base + Number(d.v)) * 10) / 10));
       render();
       break;
     }
 
     case 'wsave': {
-      const inputVal = parseFloat($('home-weight-input')?.value);
-      const val = Number.isFinite(inputVal) ? Math.round(inputVal * 10) / 10 : wDraft;
-      if (!(val >= 30 && val <= 250)) {
-        toast('체중은 30~250kg 사이로 입력해 주세요');
+      const parsed = parseWeightInput($('home-weight-input')?.value);
+      if (!parsed.ok) {
+        toast(parsed.error);
         break;
       }
-      wDraft = val;
-      ensureToday().w = val;
-      S.profile.w = val;
+      wDraft = parsed.value;
+      ensureToday().w = parsed.value;
+      S.profile.w = parsed.value;
       haptic();
       render();
-      toast(`${val.toFixed(1)}kg 저장했어요`);
+      toast(`${parsed.value.toFixed(1)}kg 저장했어요`);
       break;
     }
 
@@ -977,25 +988,25 @@ $('app').addEventListener('click', (e) => {
       break;
 
     case 'onboardSave': {
-      const h = parseFloat($('ob-h').value);
-      const w = parseFloat($('ob-w').value);
-      const target = parseFloat($('ob-t').value);
-      if (!(h >= 120 && h <= 230 && w >= 30 && w <= 250)) {
-        toast('키(120~230cm)와 체중(30~250kg)을 확인해 주세요');
+      const check = validateProfileInput({
+        h: $('ob-h').value,
+        w: $('ob-w').value,
+        target: $('ob-t').value,
+      });
+      if (!check.ok) {
+        toast(check.error);
         break;
       }
-      const cleanW = Math.round(w * 10) / 10;
-      const cleanT = Number.isFinite(target) && target >= 30 && target <= 250 ? Math.round(target * 10) / 10 : cleanW;
       S.profile = {
-        h: Math.round(h * 10) / 10,
-        w: cleanW,
-        startWeight: cleanW,
-        target: cleanT,
+        h: check.h,
+        w: check.w,
+        startWeight: check.w,
+        target: check.target,
         goal: draft.goal,
         days: draft.days,
         onboarded: true,
       };
-      wDraft = cleanW;
+      wDraft = check.w;
       S.day = 0;
       S.tab = 'prog';
       render(true);
@@ -1004,26 +1015,26 @@ $('app').addEventListener('click', (e) => {
     }
 
     case 'profileSave': {
-      const h = parseFloat($('pf-h').value);
-      const w = parseFloat($('pf-w').value);
-      const target = parseFloat($('pf-t').value);
-      if (!(h >= 120 && h <= 230 && w >= 30 && w <= 250)) {
-        toast('키(120~230cm)와 체중(30~250kg)을 확인해 주세요');
+      const check = validateProfileInput({
+        h: $('pf-h').value,
+        w: $('pf-w').value,
+        target: $('pf-t').value,
+      });
+      if (!check.ok) {
+        toast(check.error);
         break;
       }
-      const cleanW = Math.round(w * 10) / 10;
-      const cleanT = Number.isFinite(target) && target >= 30 && target <= 250 ? Math.round(target * 10) / 10 : cleanW;
       S.profile = {
         ...S.profile,
-        h: Math.round(h * 10) / 10,
-        w: cleanW,
-        startWeight: S.profile.startWeight ?? cleanW,
-        target: cleanT,
+        h: check.h,
+        w: check.w,
+        startWeight: S.profile.startWeight ?? check.w,
+        target: check.target,
         goal: draft.goal,
         days: draft.days,
         onboarded: true,
       };
-      wDraft = cleanW;
+      wDraft = check.w;
       S.day = null;
       closeSheet();
       S.tab = 'prog';
@@ -1036,14 +1047,19 @@ $('app').addEventListener('click', (e) => {
       sheetSwap(d.slot, d.orig, d.cur);
       break;
 
-    case 'pickSwap':
-      if (d.id === d.orig) delete S.swaps[d.slot];
-      else S.swaps[d.slot] = d.id;
+    case 'pickSwap': {
+      const curBmi = calcBmi(S.profile.h, S.profile.w);
+      if (d.id === d.orig && !isAutoAdaptedSlot(d.orig, curBmi)) {
+        delete S.swaps[d.slot];
+      } else {
+        S.swaps[d.slot] = d.id;
+      }
       haptic();
       closeSheet();
       render();
       toast(`${EX[d.id].n}(으)로 바꿨어요`);
       break;
+    }
 
     case 'swapCardio':
       sheetCardio(d.tk);

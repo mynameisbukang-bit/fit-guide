@@ -40,7 +40,13 @@ export function getLatestWeight(logs = {}, fallbackWeight = 75) {
 }
 
 export function calcGoalProgress({ startWeight, currentWeight, targetWeight, goal }) {
-  if (!Number.isFinite(currentWeight) || !Number.isFinite(targetWeight)) return 0;
+  if (
+    !Number.isFinite(startWeight) ||
+    !Number.isFinite(currentWeight) ||
+    !Number.isFinite(targetWeight)
+  ) {
+    return 0;
+  }
   if (goal === 'keep' || Math.abs(startWeight - targetWeight) < 0.1) {
     const diff = Math.abs(currentWeight - targetWeight);
     return Math.max(0, Math.min(1, 1 - diff / 3));
@@ -49,6 +55,47 @@ export function calcGoalProgress({ startWeight, currentWeight, targetWeight, goa
   const moved = currentWeight - startWeight;
   const ratio = moved / span;
   return Math.max(0, Math.min(1, ratio));
+}
+
+function parseStrictNumber(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return NaN;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : NaN;
+  }
+  return NaN;
+}
+
+export function parseWeightInput(raw) {
+  const n = parseStrictNumber(raw);
+  if (!Number.isFinite(n) || n < 30 || n > 250) {
+    return { ok: false, error: '체중은 30~250kg 사이로 입력해 주세요' };
+  }
+  return { ok: true, value: Math.round(n * 10) / 10 };
+}
+
+export function validateProfileInput({ h, w, target }) {
+  const hn = parseStrictNumber(h);
+  const wn = parseStrictNumber(w);
+  const tn = parseStrictNumber(target);
+  if (
+    !Number.isFinite(hn) || hn < 120 || hn > 230 ||
+    !Number.isFinite(wn) || wn < 30 || wn > 250 ||
+    !Number.isFinite(tn) || tn < 30 || tn > 250
+  ) {
+    return {
+      ok: false,
+      error: '키(120~230cm)와 현재·목표 체중(30~250kg)을 확인해 주세요',
+    };
+  }
+  return {
+    ok: true,
+    h: Math.round(hn * 10) / 10,
+    w: Math.round(wn * 10) / 10,
+    target: Math.round(tn * 10) / 10,
+  };
 }
 
 export function calcStreak(logs = {}, todayKey) {
@@ -105,6 +152,12 @@ const JOINT_FRIENDLY_MAP = {
   lunge: 'split_squat',
 };
 
+export function isAutoAdaptedSlot(origId, bmiValue) {
+  return Boolean(
+    bmiValue >= 25 && JOINT_FRIENDLY_MAP[origId] && EX[JOINT_FRIENDLY_MAP[origId]],
+  );
+}
+
 export function generateProgram(profile, swaps = {}, customSlots = {}) {
   const h = Number(profile?.h) || 175;
   const w = Number(profile?.w) || 75;
@@ -125,9 +178,7 @@ export function generateProgram(profile, swaps = {}, customSlots = {}) {
       const preset = g[kind];
       const userSwap = swaps[slot] && EX[swaps[slot]] ? swaps[slot] : null;
       const autoId =
-        !userSwap && bmi >= 25 && JOINT_FRIENDLY_MAP[origId] && EX[JOINT_FRIENDLY_MAP[origId]]
-          ? JOINT_FRIENDLY_MAP[origId]
-          : null;
+        !userSwap && isAutoAdaptedSlot(origId, bmi) ? JOINT_FRIENDLY_MAP[origId] : null;
       const id = userSwap || autoId || origId;
 
       const custom = customSlots[slot];
@@ -205,15 +256,20 @@ export function validateBackupPayload(raw) {
     return { ok: false, error: '올바른 Fit Guide 백업 파일 형식이 아니에요.' };
   }
   const p = raw.profile;
-  if (!p || typeof p !== 'object') {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) {
     return { ok: false, error: '백업 파일에 내 정보(profile)가 없어요.' };
   }
-  const h = Number(p.h);
-  const w = Number(p.w);
-  const target = Number(p.target ?? w);
-  const startWeight = Number(p.startWeight ?? w);
+  const h = parseStrictNumber(p.h);
+  const w = parseStrictNumber(p.w);
+  const target = p.target === undefined ? w : parseStrictNumber(p.target);
+  const startWeight = p.startWeight === undefined ? w : parseStrictNumber(p.startWeight);
   const days = Number(p.days);
-  if (!(h >= 120 && h <= 230) || !(w >= 30 && w <= 250) || !(target >= 30 && target <= 250)) {
+  if (
+    !(h >= 120 && h <= 230) ||
+    !(w >= 30 && w <= 250) ||
+    !(target >= 30 && target <= 250) ||
+    !(startWeight >= 30 && startWeight <= 250)
+  ) {
     return { ok: false, error: '키 또는 체중 값이 정상 범위(120~230cm / 30~250kg)를 벗어났어요.' };
   }
   if (!GOAL[p.goal] || ![3, 4, 5].includes(days)) {

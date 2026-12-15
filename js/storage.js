@@ -1,6 +1,17 @@
+import { GOAL, SPLITS } from '../data/exercises.js';
 import { formatDateKey } from './logic.js';
 
 export const STORAGE_KEY = 'fitguide-app-v1';
+
+const VALID_TABS = new Set(['home', 'cal', 'dash', 'prog']);
+const VALID_RANGES = new Set([7, 30, 90, 'all']);
+
+const isPlainObject = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+
+function numInRange(val, min, max, fallback) {
+  const n = typeof val === 'number' ? val : typeof val === 'string' && val.trim() ? Number(val) : NaN;
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 10) / 10 : fallback;
+}
 
 export function createDefaultState() {
   return {
@@ -30,15 +41,64 @@ export function loadState(storage) {
     const raw = storage?.getItem(STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return base;
+    if (!isPlainObject(parsed)) return base;
+
+    const rawProfile = isPlainObject(parsed.profile) ? parsed.profile : {};
+    const h = numInRange(rawProfile.h, 120, 230, base.profile.h);
+    const w = numInRange(rawProfile.w, 30, 250, base.profile.w);
+    const target = numInRange(rawProfile.target, 30, 250, base.profile.target);
+    const startWeight = numInRange(rawProfile.startWeight, 30, 250, w);
+    const goal = GOAL[rawProfile.goal] ? rawProfile.goal : base.profile.goal;
+    const days = SPLITS[rawProfile.days] ? Number(rawProfile.days) : base.profile.days;
+
+    const cleanLogs = {};
+    if (isPlainObject(parsed.logs)) {
+      for (const [k, rec] of Object.entries(parsed.logs)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && isPlainObject(rec)) {
+          cleanLogs[k] = rec;
+        }
+      }
+    }
+
+    const cleanSwaps = {};
+    if (isPlainObject(parsed.swaps)) {
+      for (const [k, v] of Object.entries(parsed.swaps)) {
+        if (typeof v === 'string') cleanSwaps[k] = v;
+      }
+    }
+
+    const cleanCustomSlots = {};
+    if (isPlainObject(parsed.customSlots)) {
+      for (const [k, v] of Object.entries(parsed.customSlots)) {
+        if (isPlainObject(v)) cleanCustomSlots[k] = v;
+      }
+    }
+
+    const tab = VALID_TABS.has(parsed.tab) ? parsed.tab : base.tab;
+    const range = VALID_RANGES.has(parsed.range) ? parsed.range : base.range;
+    const day =
+      Number.isInteger(parsed.day) && parsed.day >= 0 && parsed.day < days ? parsed.day : null;
+    const month =
+      typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : null;
+
     return {
-      ...base,
-      ...parsed,
-      profile: { ...base.profile, ...(parsed.profile || {}) },
-      logs: parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {},
-      swaps: parsed.swaps && typeof parsed.swaps === 'object' ? parsed.swaps : {},
-      customSlots:
-        parsed.customSlots && typeof parsed.customSlots === 'object' ? parsed.customSlots : {},
+      profile: {
+        h,
+        w,
+        startWeight,
+        target,
+        goal,
+        days,
+        onboarded: Boolean(rawProfile.onboarded),
+      },
+      logs: cleanLogs,
+      swaps: cleanSwaps,
+      customSlots: cleanCustomSlots,
+      tab,
+      range,
+      day,
+      month,
+      iosHintDismissed: Boolean(parsed.iosHintDismissed),
     };
   } catch {
     return base;

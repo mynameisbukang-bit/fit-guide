@@ -140,4 +140,36 @@ test('backup export and validation round-trips valid payloads and rejects invali
   assert.equal(validateBackupPayload({ profile: { h: 50, w: 70, goal: 'lose', days: 4 } }).ok, false);
   assert.equal(validateBackupPayload({ profile: { h: 175, w: 70, goal: 'bad', days: 4 }, logs: {} }).ok, false);
   assert.equal(validateBackupPayload({ profile: { h: 175, w: 70, goal: 'lose', days: 4 }, logs: 'bad' }).ok, false);
+  assert.equal(validateBackupPayload({ profile: { h: 175, w: 70, target: '', startWeight: 70, goal: 'lose', days: 4 }, logs: {} }).ok, false);
+  assert.equal(validateBackupPayload({ profile: { h: 175, w: 70, target: 68, startWeight: -50, goal: 'lose', days: 4 }, logs: {} }).ok, false);
+  assert.equal(validateBackupPayload({ profile: { h: 175, w: 70, target: 68, startWeight: 'abc', goal: 'lose', days: 4 }, logs: {} }).ok, false);
+});
+
+import { parseWeightInput, validateProfileInput, isAutoAdaptedSlot } from '../js/logic.js';
+
+test('calcGoalProgress returns 0 for non-finite startWeight and never NaN', () => {
+  assert.equal(calcGoalProgress({ startWeight: NaN, currentWeight: 75, targetWeight: 70, goal: 'lose' }), 0);
+  assert.equal(calcGoalProgress({ startWeight: undefined, currentWeight: 75, targetWeight: 70, goal: 'keep' }), 0);
+});
+
+test('validateProfileInput and parseWeightInput reject empty, NaN, and out-of-range inputs', () => {
+  assert.equal(validateProfileInput({ h: '175', w: '80', target: '' }).ok, false);
+  assert.equal(validateProfileInput({ h: '175', w: '80', target: '-50' }).ok, false);
+  assert.equal(validateProfileInput({ h: '175', w: '80', target: '999' }).ok, false);
+  assert.equal(validateProfileInput({ h: '175', w: '80', target: '75' }).ok, true);
+
+  assert.equal(parseWeightInput('').ok, false);
+  assert.equal(parseWeightInput('  ').ok, false);
+  assert.equal(parseWeightInput('10').ok, false);
+  assert.equal(parseWeightInput('300').ok, false);
+  assert.equal(parseWeightInput('78.44').value, 78.4);
+});
+
+test('BMI >= 25 users can explicitly pick base template exercise to override auto-adaptation', () => {
+  assert.equal(isAutoAdaptedSlot('goblet', 26.5), true);
+  assert.equal(isAutoAdaptedSlot('goblet', 22.0), false);
+  const prog = generateProgram({ h: 170, w: 86, target: 74, goal: 'lose', days: 4 }, { 'full-0': 'goblet' }, {});
+  const fullDay = prog.days.find((d) => d.tk === 'full');
+  assert.equal(fullDay.items[0].id, 'goblet');
+  assert.equal(fullDay.items[0].autoAdapted, false);
 });
