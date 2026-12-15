@@ -8,7 +8,7 @@ export function buildWeightLineChart(points, targetWeight) {
   const W = 320;
   const H = 176;
   const pl = 4;
-  const pr = 42;
+  const pr = 50;
   const pt = 14;
   const pb = 26;
 
@@ -35,7 +35,7 @@ export function buildWeightLineChart(points, targetWeight) {
       const val = mn + (mx - mn) * ratio;
       const yy = y(val).toFixed(1);
       return `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 4"/>
-        <text x="${W - pr + 6}" y="${Number(yy) + 3.5}" class="chart-axis">${val.toFixed(1)}</text>`;
+        <text x="${W - pr + 12}" y="${Number(yy) + 3.5}" class="chart-axis">${val.toFixed(1)}</text>`;
     })
     .join('');
 
