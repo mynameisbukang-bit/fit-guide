@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fit-guide-v1';
+const CACHE_NAME = 'fit-guide-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,15 @@ const ASSETS = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/splash/splash-1320x2868.png',
+  './icons/splash/splash-1206x2622.png',
+  './icons/splash/splash-1290x2796.png',
+  './icons/splash/splash-1179x2556.png',
+  './icons/splash/splash-1284x2778.png',
+  './icons/splash/splash-1170x2532.png',
+  './icons/splash/splash-1125x2436.png',
+  './icons/splash/splash-828x1792.png',
+  './icons/splash/splash-750x1334.png',
 ];
 
 self.addEventListener('install', (event) => {

@@ -12,9 +12,120 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="stylesheet" href="styles.css">
+  <style>
+    /* ===== 실행 애니메이션(스플래시) 설정 — 여기 숫자만 바꾸면 조절돼요 ===== */
+    :root {
+      --splash-speed: 1.3; /* 1.0 = 기본(약 1.6초), 1.3 = 약간 느리게(약 2.0초), 숫자 클수록 느림 */
+      --splash-bg: #0a0a0d;
+      --splash-accent: #e2ff32;
+    }
+    .splash-skip #splash {
+      display: none !important;
+    }
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: var(--splash-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      animation: splashOut calc(0.35s * var(--splash-speed)) ease calc(1.2s * var(--splash-speed)) both;
+    }
+    #splash.is-exiting {
+      animation: splashQuickOut 0.2s ease forwards !important;
+      pointer-events: none;
+    }
+    .splash-lock {
+      position: relative;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      font-weight: 800;
+      font-size: 56px;
+      line-height: 0.92;
+      letter-spacing: -0.03em;
+      color: #f4f4f6;
+      animation: splashZoom calc(0.5s * var(--splash-speed)) cubic-bezier(0.7, 0, 0.3, 1) calc(1s * var(--splash-speed)) both;
+    }
+    .splash-w {
+      display: block;
+    }
+    .splash-w1 {
+      animation: splashWipe calc(0.4s * var(--splash-speed)) cubic-bezier(0.6, 0, 0.2, 1) calc(0.25s * var(--splash-speed)) both;
+    }
+    .splash-w2 {
+      animation: splashWipe calc(0.4s * var(--splash-speed)) cubic-bezier(0.6, 0, 0.2, 1) calc(0.38s * var(--splash-speed)) both;
+    }
+    .splash-spark {
+      position: absolute;
+      width: 32px;
+      height: 32px;
+      right: -36px;
+      top: -14px;
+      animation: splashSpark calc(1.15s * var(--splash-speed)) ease both;
+    }
+    .splash-spark path {
+      fill: var(--splash-accent);
+    }
+    .app-shell.splash-home-in {
+      animation: splashHomeIn calc(0.45s * var(--splash-speed)) cubic-bezier(0.2, 0.8, 0.2, 1) calc(1.15s * var(--splash-speed)) backwards;
+    }
+    @keyframes splashSpark {
+      0% { transform: scale(0) rotate(-90deg); opacity: 0; }
+      25% { transform: scale(1.4) rotate(20deg); opacity: 1; filter: drop-shadow(0 0 18px rgba(226, 255, 50, 1)); }
+      40% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 5px rgba(226, 255, 50, 0.5)); }
+      75% { transform: scale(1); filter: drop-shadow(0 0 5px rgba(226, 255, 50, 0.5)); }
+      88% { transform: scale(1.32); filter: drop-shadow(0 0 22px rgba(226, 255, 50, 1)); }
+      100% { transform: scale(1.15); filter: drop-shadow(0 0 10px rgba(226, 255, 50, 0.8)); }
+    }
+    @keyframes splashWipe {
+      from { clip-path: inset(0 100% 0 0); transform: translateX(-8px); }
+      to { clip-path: inset(0 0 0 0); transform: none; }
+    }
+    @keyframes splashZoom {
+      to { transform: scale(2.6); opacity: 0; }
+    }
+    @keyframes splashOut {
+      to { opacity: 0; visibility: hidden; pointer-events: none; }
+    }
+    @keyframes splashQuickOut {
+      to { opacity: 0; visibility: hidden; pointer-events: none; }
+    }
+    @keyframes splashHomeIn {
+      from { transform: scale(0.94); opacity: 0.45; }
+      to { transform: none; opacity: 1; }
+    }
+  </style>
+  <script>
+    try {
+      if (sessionStorage.getItem('fitguide-splash-seen') === '1') {
+        document.documentElement.classList.add('splash-skip');
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
+  <div id="splash" role="presentation" aria-label="Fit Guide 시작 화면">
+    <div class="splash-lock">
+      <span class="splash-w splash-w1">Fit</span>
+      <span class="splash-w splash-w2">Guide</span>
+      <svg class="splash-spark" viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M50 4 C54 34 66 46 96 50 C66 54 54 66 50 96 C46 66 34 54 4 50 C34 46 46 34 50 4 Z"/>
+      </svg>
+    </div>
+  </div>
   <div class="app-shell" id="app">
     <div class="safe-top" aria-hidden="true"></div>
     <main class="scroll" id="scroll">

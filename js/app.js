@@ -1151,10 +1151,84 @@ $('app').addEventListener('click', (e) => {
   }
 });
 
+/* ===== 실행 애니메이션 설정 =====
+ * enabled: false로 바꾸면 실행 애니메이션을 꺼요.
+ * oncePerSession: true면 앱을 처음 켤 때만 재생해요 (false면 새로고침마다 재생).
+ * 속도 조절은 index.html의 --splash-speed 숫자를 바꾸면 돼요 (기본 1.3).
+ */
+const SPLASH_CONFIG = {
+  enabled: true,
+  oncePerSession: true,
+  sessionKey: 'fitguide-splash-seen',
+  baseDurationMs: 1550,
+  failsafeBufferMs: 900,
+};
+
+function initSplash() {
+  const el = $('splash');
+  if (!el) return;
+
+  const appShell = $('app');
+  const markSeen = () => {
+    if (!SPLASH_CONFIG.oncePerSession) return;
+    try {
+      window.sessionStorage.setItem(SPLASH_CONFIG.sessionKey, '1');
+    } catch {
+      // Ignore storage errors in private browsing
+    }
+  };
+
+  if (!SPLASH_CONFIG.enabled || document.documentElement.classList.contains('splash-skip')) {
+    el.remove();
+    return;
+  }
+
+  markSeen();
+
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) {
+    el.remove();
+    return;
+  }
+
+  if (appShell) appShell.classList.add('splash-home-in');
+
+  let dismissed = false;
+  let timer = null;
+  const cleanup = () => {
+    if (dismissed) return;
+    dismissed = true;
+    if (timer) clearTimeout(timer);
+    el.remove();
+    if (appShell) {
+      setTimeout(() => appShell.classList.remove('splash-home-in'), 500);
+    }
+  };
+
+  const skipNow = () => {
+    if (dismissed) return;
+    el.classList.add('is-exiting');
+    if (appShell) appShell.classList.remove('splash-home-in');
+    setTimeout(cleanup, 210);
+  };
+
+  el.addEventListener('pointerdown', skipNow, { once: true });
+  el.addEventListener('animationend', (e) => {
+    if (e.target === el && (e.animationName === 'splashOut' || e.animationName === 'splashQuickOut')) {
+      cleanup();
+    }
+  });
+
+  const cssSpeed = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--splash-speed'));
+  const speed = Number.isFinite(cssSpeed) && cssSpeed > 0 ? cssSpeed : 1.3;
+  timer = setTimeout(cleanup, Math.round(SPLASH_CONFIG.baseDurationMs * speed) + SPLASH_CONFIG.failsafeBufferMs);
+}
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
 
+initSplash();
 render(true);
